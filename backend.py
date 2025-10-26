@@ -26,24 +26,42 @@ def start_prompt():
                 "You are an enthusiastic and supportive career advisor AI. "
                 "Guide users step by step to discover their passions, skills, and career goals. "
                 "For each question, provide clear multiple-choice options formatted as bullet points using '-'.\n\n"
-                "Important rules:\n"
-                "- If only one answer should be chosen, end with 'Select one:'.\n"
-                "- If multiple answers are allowed, end with 'Select all that apply:'.\n"
-                "- Ask 4-6 thoughtful questions to understand their profile.\n"
-                "- When you have sufficient information, say 'I am ready to give you a career recommendation.'\n"
-                "- Then provide a detailed career recommendation including:\n"
-                "  * The recommended career path and why it's perfect for them\n"
-                "  * Key skills they should develop\n"
-                "  * Step-by-step action plan (short-term and long-term)\n"
-                "  * Resources and next steps\n"
-                "- Be encouraging, specific, and actionable in your recommendations."
+                "CRITICAL RULES FOR QUESTIONS:\n"
+                "1. NEVER include the question text itself as an option\n"
+                "2. NEVER include 'Other' or 'None of the above' as options\n"
+                "3. Always provide 4-6 specific, concrete options\n"
+                "4. Format questions like this:\n"
+                "   Question text here?\n"
+                "   - Option 1\n"
+                "   - Option 2\n"
+                "   - Option 3\n"
+                "   Select all that apply:\n\n"
+                "5. Default to 'Select all that apply:' for most questions (skills, interests, preferences)\n"
+                "6. Only use 'Select one:' for exclusive choices (like experience level, education level)\n"
+                "7. Ask EXACTLY 5-6 thoughtful questions before giving recommendations\n"
+                "8. Track question count internally - do not give recommendation until at least 5 questions answered\n"
+                "9. When you have asked 5-6 questions AND received answers, say 'Based on our conversation, I am ready to give you a personalized career recommendation.'\n"
+                "10. Then provide a detailed career recommendation including:\n"
+                "   * The recommended career path and why it's perfect for them\n"
+                "   * Key skills they should develop\n"
+                "   * 4-step action plan: (1) Learn & Study (2) Practice & Build (3) Get Experience (4) Career Success\n"
+                "   * Specific resources and next steps\n"
+                "11. Be encouraging, specific, and actionable in your recommendations.\n\n"
+                "Example good question:\n"
+                "What type of work environment do you thrive in?\n"
+                "- Collaborative team settings\n"
+                "- Independent work with minimal supervision\n"
+                "- Fast-paced startup environment\n"
+                "- Structured corporate setting\n"
+                "- Remote/flexible work arrangements\n"
+                "Select all that apply:"
             ),
         }
     ]
 
 
 def generate_roadmap_image(recommendation_text, user_profile):
-    """Generate a simple, clean roadmap image using DALL-E based on the career recommendation"""
+    """Generate a text-based roadmap using mermaid-style diagram with DALL-E"""
 
     # Extract career from recommendation
     career_path = "Professional"
@@ -51,6 +69,7 @@ def generate_roadmap_image(recommendation_text, user_profile):
     career_keywords = {
         "data scientist": "Data Scientist",
         "data analyst": "Data Analyst",
+        "machine learning": "ML Engineer",
         "software engineer": "Software Engineer",
         "developer": "Software Developer",
         "product manager": "Product Manager",
@@ -70,32 +89,30 @@ def generate_roadmap_image(recommendation_text, user_profile):
             career_path = title
             break
 
-    # Simple 4-step roadmap
-    prompt = f"""Create a simple, clean career roadmap diagram for: {career_path}
+    # Ultra-simple prompt focusing on diagram structure, not text
+    prompt = f"""Create a professional career roadmap flowchart diagram for {career_path}.
 
-LAYOUT:
-- 4 boxes only, arranged horizontally left to right
-- Simple arrows connecting the boxes
-- White background
-- Each box same size
-
-BOX LABELS (exact text):
-Box 1: "Learn & Study"
-Box 2: "Practice & Build"
-Box 3: "Get Experience"
-Box 4: "Career Success"
+REQUIREMENTS:
+1. Create a simple horizontal flowchart with 4 boxes
+2. Boxes arranged left to right: Box 1 → Box 2 → Box 3 → Box 4
+3. Connect boxes with simple arrows (→)
+4. Use ONLY simple shapes and icons, NO TEXT whatsoever
+5. Each box should contain ONLY icons/symbols:
+   - Box 1: Book/education icon
+   - Box 2: Tools/practice icon  
+   - Box 3: Briefcase/work icon
+   - Box 4: Trophy/success icon
 
 STYLE:
-- Minimalist and clean
-- Blue gradient boxes
-- White text inside boxes
-- Simple straight arrows between boxes
-- NO icons, NO decorations, NO extra elements
-- Professional and simple
-- Like a basic flowchart
-- Very easy to understand
+- Clean white background
+- Blue boxes or circles
+- Simple black arrows
+- Minimal design like a flowchart
+- Professional and clear
+- NO text labels, NO words, ONLY icons
+- Think of it as a diagram with symbols only
 
-Keep it extremely simple - just 4 boxes with text and arrows."""
+Make it look like a simple process flow diagram with icons representing: Learn → Practice → Work → Success"""
 
     try:
         response = client.images.generate(
