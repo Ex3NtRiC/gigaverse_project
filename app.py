@@ -258,6 +258,28 @@ st.markdown(
         line-height: 1.8;
         color: {secondary_text};
     }}
+
+    .roadmap-legend {{
+        background: {card_bg};
+        border-radius: 10px;
+        padding: 20px;
+        margin: 20px 0;
+        border: 1px solid {border_color};
+    }}
+
+    .legend-item {{
+        display: flex;
+        align-items: center;
+        margin: 10px 0;
+        font-size: 16px;
+    }}
+
+    .legend-icon {{
+        font-size: 24px;
+        margin-right: 15px;
+        width: 40px;
+        text-align: center;
+    }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -314,7 +336,7 @@ if st.session_state.conversation:
 # --- Check for final recommendation ---
 if st.session_state.conversation:
     latest_reply = st.session_state.messages[-1]["content"]
-    if "ready to give you a career recommendation" in latest_reply.lower() or "career recommendation" in latest_reply.lower():
+    if "ready to give you a" in latest_reply.lower() and "recommendation" in latest_reply.lower():
         st.session_state.final_recommendation = latest_reply
 
 # --- Display final recommendation with animation ---
@@ -367,6 +389,30 @@ if st.session_state.final_recommendation:
 
     if st.session_state.roadmap_image:
         st.markdown("### 🗺️ Your Career Roadmap")
+
+        # Add legend for the roadmap
+        st.markdown("""
+        <div class="roadmap-legend">
+            <h4 style="margin-top: 0; color: #64b5f6;">Roadmap Guide:</h4>
+            <div class="legend-item">
+                <div class="legend-icon">📚</div>
+                <div><strong>Step 1: Learn & Study</strong> - Build foundational knowledge</div>
+            </div>
+            <div class="legend-item">
+                <div class="legend-icon">🛠️</div>
+                <div><strong>Step 2: Practice & Build</strong> - Apply skills through projects</div>
+            </div>
+            <div class="legend-item">
+                <div class="legend-icon">💼</div>
+                <div><strong>Step 3: Get Experience</strong> - Real-world work experience</div>
+            </div>
+            <div class="legend-item">
+                <div class="legend-icon">🏆</div>
+                <div><strong>Step 4: Career Success</strong> - Achieve your career goals</div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
         st.image(st.session_state.roadmap_image, use_container_width=True)
         st.markdown(f"[🔗 Open Roadmap in New Tab]({st.session_state.roadmap_image})")
 
@@ -407,15 +453,15 @@ if not st.session_state.conversation:
 else:
     latest_reply = st.session_state.messages[-1]["content"]
 
-    # --- Parse question and options ---
+    # --- Parse question and options more carefully ---
     lines = [line.strip() for line in latest_reply.split("\n") if line.strip()]
     question_lines, options = [], []
 
-    # First, identify where options start
+    # Find where options start (lines starting with -, •, or numbers)
     option_start_index = -1
     for i, line in enumerate(lines):
         stripped = line.lstrip()
-        if stripped.startswith(("-", "•")) or re.match(r"^\d+\.", stripped):
+        if stripped.startswith(("-", "•")) or re.match(r"^\d+[\.\)]\s+", stripped):
             option_start_index = i
             break
 
@@ -424,33 +470,71 @@ else:
         question_lines = lines[:option_start_index]
         option_lines = lines[option_start_index:]
 
-        # Parse options
+        # Parse options and clean them
         for line in option_lines:
             stripped = line.lstrip()
-            if stripped.startswith(("-", "•")) or re.match(r"^\d+\.", stripped):
-                option_text = re.sub(r"^(\d+\.|[-•])\s*", "", stripped)
-                if option_text:  # Only add non-empty options
+            # Check if it's actually an option line
+            if stripped.startswith(("-", "•")) or re.match(r"^\d+[\.\)]\s+", stripped):
+                # Remove bullet/number prefix
+                option_text = re.sub(r"^(\d+[\.\)]|[-•])\s*", "", stripped).strip()
+
+                # Filter out common non-option phrases
+                if option_text and not any(phrase in option_text.lower() for phrase in [
+                    "select one:",
+                    "select all that apply:",
+                    "choose one:",
+                    "choose all that apply:",
+                    "pick one:",
+                    "other",
+                    "none of the above"
+                ]):
                     options.append(option_text)
     else:
         # No options found, all is question
         question_lines = lines
 
-    question_text = "\n".join(question_lines).strip()
+    # Build question text, excluding selection instructions
+    question_parts = []
+    for line in question_lines:
+        lower = line.lower()
+        if not any(phrase in lower for phrase in [
+            "select one:",
+            "select all that apply:",
+            "choose one:",
+            "choose all that apply:"
+        ]):
+            question_parts.append(line)
+
+    question_text = "\n".join(question_parts).strip()
     if question_text:
         st.markdown(f"### {question_text}")
 
-    # --- Auto-detect multiple selection ---
+    # --- Auto-detect multiple selection with better logic ---
     lower_reply = latest_reply.lower()
-    multiple = any(
-        phrase in lower_reply
-        for phrase in [
-            "select all that apply",
-            "choose all that apply",
-            "select multiple",
-            "you can select multiple",
-            "select one or more",
-        ]
-    )
+
+    # Default to multiple unless explicitly single
+    multiple = True
+
+    # Override to single selection only if explicitly stated
+    if any(phrase in lower_reply for phrase in [
+        "select one:",
+        "choose one:",
+        "pick one:",
+        "select only one",
+        "choose only one"
+    ]):
+        multiple = False
+
+    # Keep as multiple if explicitly stated
+    if any(phrase in lower_reply for phrase in [
+        "select all that apply",
+        "choose all that apply",
+        "select multiple",
+        "choose multiple",
+        "you can select multiple",
+        "select one or more"
+    ]):
+        multiple = True
 
     # --- Display selection widget ---
     selected = []
